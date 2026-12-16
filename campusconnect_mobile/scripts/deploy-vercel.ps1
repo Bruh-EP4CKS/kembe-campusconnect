@@ -5,7 +5,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$apiUrl = 'https://campusconnect-production-1308f3c0.up.railway.app/api/v1'
+$apiUrl = 'https://rebusora-campusconnect-production.up.railway.app/api/v1'
+$account = '4lphacoder'
+$scope = 'caels-projects-fc9cbae3'
+$project = 'rebusora-campusconnect'
 $appRoot = Split-Path -Parent $PSScriptRoot
 
 function Invoke-Checked {
@@ -19,11 +22,10 @@ function Invoke-Checked {
 
 Push-Location $appRoot
 try {
-    $projectLink = Join-Path $appRoot '.vercel/project.json'
     if (!$BuildOnly) {
-        Invoke-Checked vercel.cmd @('whoami')
-        if (!(Test-Path -LiteralPath $projectLink -PathType Leaf)) {
-            throw 'Run vercel.cmd link from campusconnect_mobile and select campusconnect-web.'
+        $signedInAs = Invoke-Checked vercel.cmd @('whoami')
+        if ((($signedInAs -join "`n").Trim()) -ne $account) {
+            throw "Sign in to Vercel as $account before deploying."
         }
     }
 
@@ -34,7 +36,7 @@ try {
     }
 
     $web = Join-Path $appRoot 'build/web'
-    foreach ($asset in @('index.html', 'flutter_bootstrap.js', 'main.dart.js', 'assets', 'canvaskit', 'icons')) {
+    foreach ($asset in @('index.html', 'flutter_bootstrap.js', 'flutter.js', 'main.dart.js', 'manifest.json', 'version.json', 'assets', 'canvaskit', 'icons')) {
         if (!(Test-Path -LiteralPath (Join-Path $web $asset))) {
             throw "Flutter web output is missing $asset."
         }
@@ -54,8 +56,8 @@ try {
     if ($BuildOnly) {
         Write-Output "Verified static deployment staged in $stage"
     } else {
-        Copy-Item -LiteralPath $projectLink -Destination (Join-Path $stage '.vercel/project.json')
-        Invoke-Checked vercel.cmd @('deploy', '--prebuilt', '--prod', '--cwd', $stage)
+        Invoke-Checked vercel.cmd @('link', '--yes', '--project', $project, '--scope', $scope, '--cwd', $stage)
+        Invoke-Checked vercel.cmd @('deploy', '--prebuilt', '--prod', '--scope', $scope, '--cwd', $stage)
     }
 }
 finally {
